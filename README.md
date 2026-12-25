@@ -2,9 +2,17 @@
 
 ## GitHub Actions
 
-Jeder Push auf `nextgiant-vps` startet den [Workflow](.github/workflows/nextgiant-vps.yml). GitHub Actions baut das Docker-Image, führt die Anwendungstests aus und prüft die HTTP-Antworten im laufenden Container. Bei Erfolg überträgt der Runner dasselbe Image per SSH mit `docker image save` und `docker image load`. Docker Compose startet den Dienst auf dem VPS und wartet auf seinen Healthcheck. Pull Requests werden nur getestet.
+Der [Workflow](.github/workflows/nextgiant-vps.yml) baut ein Docker-Image, führt die Anwendungstests aus und prüft die HTTP-Antworten im laufenden Container. Bei einem Push überträgt er das getestete Image per SSH mit `docker image save` und `docker image load`. Docker Compose startet den Dienst auf dem VPS und wartet auf seinen Healthcheck.
 
-Der VPS braucht Docker, Docker Compose mit `--wait` und `--wait-timeout` sowie einen per SSH erreichbaren Benutzer mit Docker-Zugriff ohne sudo. Das Deployment kommt ohne Git-Checkout auf dem Server, Registry, GitHub Environment und zusätzliches Startskript aus. Der Container läuft im Projekt `nextgiant-preview` auf `127.0.0.1:18087`. Traefik, DNS und E-Mail bleiben unverändert.
+| Auslöser | Ergebnis |
+| --- | --- |
+| Pull Request nach `main` oder `nextgiant-vps` | Tests beider Compose-Konfigurationen auf GitHub, kein SSH-Zugriff |
+| Push auf `nextgiant-vps` | Interne Vorschau `nextgiant-preview` auf `127.0.0.1:18087` |
+| Push oder Merge auf `main` | Öffentliches Projekt `nextgiant-live` hinter Traefik für `nextgiant.de` und `www.nextgiant.de` |
+
+**Vor dem ersten Merge nach `main`** die Hinweise unter „Vor der Freigabe“ beachten. Der Workflow verwendet das externe Docker-Netz `traefik-proxy`, die EntryPoints `web` und `websecure` und den Zertifikatsresolver `letsencrypt`. Der Live-Container veröffentlicht keinen eigenen Host-Port. Der Abschlusscheck prüft HTTPS, den Inhalt der Startseite und die Weiterleitung von www. Bei einem Fehler dieses Checks bleibt der gestartete Container auf dem Server.
+
+Der VPS braucht Docker, Docker Compose mit `--wait` und `--wait-timeout` sowie einen per SSH erreichbaren Benutzer mit Docker-Zugriff ohne sudo. DNS und E-Mail-Einträge bleiben unverändert. Ohne den optionalen SMTP-Zusatz öffnet das Kontaktformular einen E-Mail-Entwurf.
 
 ### Repository-Secrets
 
@@ -18,7 +26,7 @@ In [Settings → Secrets and variables → Actions](https://github.com/IshakAtes
 | `VPS_HOST_KEY` | Öffentlicher Ed25519-Hostschlüssel des VPS, beginnend mit `ssh-ed25519` |
 | `VPS_PORT` | Optional bei einem anderen SSH-Port als 22 |
 
-Die bisherigen Environment-Secrets und die Variable `NEXTGIANT_DEPLOY_PREVIEW` werden nicht verwendet. Solange Pflichtwerte fehlen, erscheint eine Warnung und der SSH-Schritt wird übersprungen.
+Die bisherigen Environment-Secrets und die Variable `NEXTGIANT_DEPLOY_PREVIEW` werden nicht verwendet. Fehlen Pflichtwerte bei einem Push, schlägt das Deployment mit einem Hinweis fehl.
 
 ### Einmalige Einrichtung
 
@@ -65,7 +73,7 @@ ssh -N -L 127.0.0.1:18087:127.0.0.1:18087 BENUTZER@SERVER
 
 ## Manuelle Einrichtung für Traefik und den öffentlichen Start
 
-Die folgenden Abschnitte setzen einen eigenen Projektordner auf dem VPS voraus. Das automatische Deployment oben aktualisiert ausschließlich die interne Vorschau. Die Live-Konfiguration wird separat eingerichtet. Für den manuellen Weg kannst du die Dateien bei Bedarf mit `git clone --branch nextgiant-vps --single-branch https://github.com/IshakAtes/next-giant.git` abrufen.
+Die folgenden Abschnitte setzen einen eigenen Projektordner auf dem VPS voraus. Bei Nutzung von GitHub Actions sind die manuellen Startbefehle nicht erforderlich. Starte keine zweite Instanz mit denselben Traefik-Routern. Für den manuellen Weg kannst du die Dateien bei Bedarf mit `git clone --branch nextgiant-vps --single-branch https://github.com/IshakAtes/next-giant.git` abrufen.
 
 ## 1. Traefik separat prüfen
 
@@ -107,11 +115,13 @@ docker compose -p nextgiant-preview -f compose.yaml -f compose.preview.yaml down
 
 ## 3. Vor der Freigabe
 
+Für das automatische Deployment genügen die bestehenden Repository-Secrets. Setze bei Hostinger den A-Eintrag für `@` auf die öffentliche IPv4-Adresse des VPS. Ein vorhandener CNAME für `www` auf `nextgiant.de` kann bestehen bleiben. Für die HTTP-Challenge muss Traefik auf Port 80 und für HTTPS auf Port 443 öffentlich erreichbar sein. Wenn die folgenden Punkte geprüft sind, löst der Merge nach `main` das Live-Deployment aus.
+
 - Ersetze in `public/index.html` die Platzhalter für Impressum und Datenschutz durch deine geprüften Texte. Beschreibe dabei auch den tatsächlich verwendeten Mailweg, Hosting und den kurzzeitigen Missbrauchsschutz.
 - Prüfe die Geschäftsangaben, das Pilotangebot, die Demos und die beiden Beispiel-PDFs.
 - Prüfe die bestehenden DNS-Einträge von `nextgiant.de` und `www.nextgiant.de`. Notiere die alten Webziele für den Rückweg. Ändere beim späteren Umzug nur die Webziele. Berücksichtige vorhandene IPv6-Einträge. Lass MX, SPF, DKIM, DMARC, Verifizierungen und die übrigen Subdomains unverändert.
 - Traefik muss die Docker-Labels verarbeiten und den Anwendungscontainer auf Port 8080 erreichen können. Bei einem gemeinsamen Bridge-Netz trägst du dessen exakten Namen ein. Bei Traefik im Host-Netz zuerst die Erreichbarkeit eines geeigneten Bridge-Netzes und die Docker-Provider-Konfiguration prüfen. Für einen reinen File-Provider oder eine zentrale TLS-Konfiguration ohne eigenen Resolver muss die Vorlage angepasst werden.
-- Lege die Datei `.env` anhand von `.env.example` an. Verwende die ermittelten Namen. Der Start mit dem Traefik-Zusatz schlägt bei leeren Pflichtwerten bewusst fehl. Die Vorschau bleibt davon unabhängig.
+- Nur für den manuellen Start benötigst du die Datei `.env` anhand von `.env.example` an. Verwende die ermittelten Namen. Der Start mit dem Traefik-Zusatz schlägt bei leeren Pflichtwerten bewusst fehl. Die Vorschau bleibt davon unabhängig.
 - Prüfe, ob die Domain bereits von einem anderen Router bedient wird. Die öffentlichen Ports 80 und 443 bleiben bei Traefik. Das Paket legt keine Firewall-Regeln und keine Zertifikatsspeicher an.
 
 ## 4. Direkter Mailversand
@@ -143,9 +153,9 @@ Die Passwortdatei ist vom Image-Build und von Git ausgeschlossen. Nur der Mail-Z
 
 Zur Spam-Begrenzung verwendet die Anwendung ein leeres Kontrollfeld, feste Feldgrenzen, höchstens vier Anfragen je Client und 30 insgesamt in zehn Minuten je Prozess. Der Client-Schlüssel wird vorübergehend im Arbeitsspeicher gehalten. Bei IPv6 wird ein /64-Netz zusammengefasst. Beim öffentlichen Betrieb muss Traefik den Header X-Real-IP zuverlässig setzen. Halte den Container ausschließlich hinter dem vertrauenswürdigen Proxy erreichbar. Die Anwendung speichert keine Formulare in einer Datenbank. Die Verarbeitung durch das Mailpostfach und mögliche Proxy-Protokolle sind separat zu berücksichtigen.
 
-## 5. Später öffentlich schalten
+## 5. Alternative für den manuellen Betrieb
 
-**Erst nach Prüfung und Freigabe.** Die folgenden Befehle aktivieren das Routing für die echte Domain und den Direktversand. Beende vorher die interne Vorschau. Die Web-DNS-Einträge müssen für die Zertifikatsausstellung zum VPS passen. Die Dateien in dieser Version enthalten noch Platzhalter.
+**Erst nach Prüfung und Freigabe.** Die folgenden Befehle aktivieren das Routing für die echte Domain und den Direktversand. Verwende diese Variante nur, wenn du den Live-Dienst nicht über GitHub Actions betreibst. Die Web-DNS-Einträge müssen für die Zertifikatsausstellung zum VPS passen. Die Dateien in dieser Version enthalten noch Platzhalter.
 
 ```bash
 docker compose -f compose.yaml -f compose.traefik.yaml -f compose.mail.yaml config --quiet
