@@ -9,9 +9,13 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: nextgiant-vps-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
-  verify:
-    name: Tests und Docker-Vorschau
+  build:
+    name: Docker-Image bauen, testen und bereitstellen
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     env:
@@ -48,48 +52,70 @@ jobs:
           for asset in public/*; do
             curl -fsS --max-time 10 "$url/${asset#public/}" | cmp - "$asset"
           done
-      - name: Fehlerprotokoll anzeigen
-        if: failure()
-        run: docker compose logs --tail=60 site
-      - name: Testcontainer entfernen
-        if: always()
-        run: docker compose down
-
-  deploy:
-    name: Private Vorschau auf dem VPS aktualisieren
-    needs: verify
-    if: github.event_name == 'push' && github.ref == 'refs/heads/nextgiant-vps' && vars.NEXTGIANT_DEPLOY_PREVIEW == 'true'
-    runs-on: ubuntu-24.04
-    environment: nextgiant-preview
-    permissions: {}
-    timeout-minutes: 10
-    concurrency:
-      group: nextgiant-vps-preview
-      cancel-in-progress: false
-    steps:
-      - name: Geprüften Commit über eingeschränkten SSH-Zugang anfordern
+      - name: Getestetes Image und Compose-Konfiguration vorbereiten
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker image tag "$(docker compose images -q site)" nextgiant-vps:deploy
+          docker compose -p nextgiant-preview config --format json |
+            jq 'del(.services.site.build) | .services.site.image = "nextgiant-vps:deploy"' > "$RUNNER_TEMP/vps.json"
+          docker compose -p nextgiant-preview -f "$RUNNER_TEMP/vps.json" config --quiet
+      - name: Zugang zum VPS prüfen
+        if: github.event_name == 'push'
+        id: ssh
+        shell: bash
+        env:
+          READY: ${{ secrets.VPS_HOST != '' && secrets.VPS_USER != '' && secrets.VPS_SSH_KEY != '' && secrets.VPS_HOST_KEY != '' }}
+        run: |
+          if [[ "$READY" != true ]]; then
+            echo "::warning::Nur Tests durchgeführt. Für das Deployment fehlen Repository-Secrets."
+            exit 0
+          fi
+          head=$(git ls-remote --exit-code origin refs/heads/nextgiant-vps | cut -f1)
+          if [[ "$head" == "$GITHUB_SHA" ]]; then
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Eine neuere Version liegt vor. Dieser Commit wird nicht ausgerollt."
+          fi
+      - name: Docker-Image per SSH übertragen und Container starten
+        if: steps.ssh.outputs.deploy == 'true'
         shell: bash
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
           VPS_USER: ${{ secrets.VPS_USER }}
           VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
           VPS_HOST_KEY: ${{ secrets.VPS_HOST_KEY }}
-          VPS_PORT: ${{ vars.VPS_PORT || '22' }}
+          VPS_PORT: ${{ secrets.VPS_PORT || '22' }}
         run: |
           set -euo pipefail
-          : "${VPS_HOST:?VPS_HOST fehlt}" "${VPS_USER:?VPS_USER fehlt}"
-          : "${VPS_HOST_KEY:?VPS_HOST_KEY fehlt}" "${VPS_SSH_KEY:?VPS_SSH_KEY fehlt}"
           [[ "$VPS_PORT" =~ ^[1-9][0-9]{0,4}$ && "$VPS_PORT" -le 65535 ]]
           [[ "$VPS_HOST" =~ ^[a-zA-Z0-9:][a-zA-Z0-9.:-]*$ && "$VPS_USER" =~ ^[a-zA-Z_][a-zA-Z0-9_-]*$ ]]
-          [[ "$VPS_HOST_KEY" =~ ^ssh-ed25519[[:blank:]][A-Za-z0-9+/=]+$ ]]
+          read -r type key _ <<< "${VPS_HOST_KEY//$'\r'/}"
+          [[ "$type" == ssh-ed25519 && "$key" =~ ^[A-Za-z0-9+/=]+$ ]]
           umask 077
-          ssh_dir=$(mktemp -d)
-          trap 'rm -rf -- "$ssh_dir"' EXIT
-          printf '%s\n' "$VPS_SSH_KEY" | tr -d '\r' > "$ssh_dir/key"
+          dir=$(mktemp -d)
+          trap 'rm -rf -- "$dir"' EXIT
+          printf '%s\n' "$VPS_SSH_KEY" | tr -d '\r' > "$dir/key"
           unset VPS_SSH_KEY
-          printf 'nextgiant-vps %s\n' "$VPS_HOST_KEY" > "$ssh_dir/known_hosts"
-          ssh -T -F /dev/null -i "$ssh_dir/key" -p "$VPS_PORT" \
-            -o BatchMode=yes -o ConnectTimeout=15 -o IdentitiesOnly=yes \
-            -o StrictHostKeyChecking=yes -o HostKeyAlias=nextgiant-vps \
-            -o UserKnownHostsFile="$ssh_dir/known_hosts" -o GlobalKnownHostsFile=/dev/null \
-            -l "$VPS_USER" "$VPS_HOST" "$GITHUB_SHA"
+          printf 'nextgiant-vps %s %s\n' "$type" "$key" > "$dir/known_hosts"
+          remote=(ssh -T -F /dev/null -i "$dir/key" -p "$VPS_PORT"
+            -o BatchMode=yes -o ConnectTimeout=15 -o IdentitiesOnly=yes
+            -o StrictHostKeyChecking=yes -o HostKeyAlias=nextgiant-vps
+            -o UserKnownHostsFile="$dir/known_hosts" -o GlobalKnownHostsFile=/dev/null
+            -l "$VPS_USER" "$VPS_HOST")
+          "${remote[@]}" 'set -eu
+            docker compose version
+            ids=$(docker ps -aq --filter label=com.docker.compose.project=nextgiant-preview)
+            for id in $ids; do
+              test "$(docker inspect -f "{{index .Config.Labels \"de.nextgiant.preview\"}}" "$id")" = nextgiant-vps-v1 ||
+                { echo "Compose-Projekt ist bereits anderweitig belegt." >&2; exit 1; }
+            done'
+          docker image save nextgiant-vps:deploy | gzip -1 | "${remote[@]}" 'docker image load'
+          "${remote[@]}" 'docker compose -p nextgiant-preview -f - up -d --no-build --pull never --wait --wait-timeout 120 site' < "$RUNNER_TEMP/vps.json"
+          echo "VPS-Container für $GITHUB_SHA ist gesund." >> "$GITHUB_STEP_SUMMARY"
+      - name: Fehlerprotokoll des Testcontainers anzeigen
+        if: failure()
+        run: docker compose logs --tail=60 site
+      - name: Testcontainer auf dem Runner entfernen
+        if: always()
+        run: docker compose down

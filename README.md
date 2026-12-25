@@ -1,72 +1,71 @@
 # NextGiant AI für den Hostinger-VPS
 
-Dieses Paket enthält die Website mit sechs Demos, zwei Muster-PDFs und dem Kontaktformular. Ein einzelner Python-Container liefert die Seite aus und bearbeitet Anfragen. Dein vorhandener Traefik übernimmt später die Weiterleitung und HTTPS. Das Paket installiert keinen zweiten Proxy. Es enthält keine Passwörter und ändert weder DNS noch dein Postfach.
+## GitHub Actions
 
-## Erststart auf dem VPS
+Jeder Push auf `nextgiant-vps` startet den [Workflow](.github/workflows/nextgiant-vps.yml). GitHub Actions baut das Docker-Image, führt die Anwendungstests aus und prüft die HTTP-Antworten im laufenden Container. Bei Erfolg überträgt der Runner dasselbe Image per SSH mit `docker image save` und `docker image load`. Docker Compose startet den Dienst auf dem VPS und wartet auf seinen Healthcheck. Pull Requests werden nur getestet.
 
-Im Terminal des vorgesehenen Linux-Benutzers mit Docker-Rechten die Befehle nacheinander ausführen. Git, Bash und Docker Compose mit `--wait` müssen vorhanden sein. Das Skript nutzt Port 18087 auf der Loopback-Adresse und zeigt zum Schluss bei installiertem Python 3 die erkannten Traefik-Einstellungen.
+Der VPS braucht Docker, Docker Compose mit `--wait` und `--wait-timeout` sowie einen per SSH erreichbaren Benutzer mit Docker-Zugriff ohne sudo. Das Deployment kommt ohne Git-Checkout auf dem Server, Registry, GitHub Environment und zusätzliches Startskript aus. Der Container läuft im Projekt `nextgiant-preview` auf `127.0.0.1:18087`. Traefik, DNS und E-Mail bleiben unverändert.
+
+### Repository-Secrets
+
+In [Settings → Secrets and variables → Actions](https://github.com/IshakAtes/next-giant/settings/secrets/actions) jeweils **New repository secret** wählen.
+
+| Name | Wert |
+| --- | --- |
+| `VPS_HOST` | Öffentliche IP oder direkter SSH-Hostname ohne Benutzer, Protokoll und Port |
+| `VPS_USER` | Linux-Benutzer mit SSH- und Docker-Zugriff |
+| `VPS_SSH_KEY` | Privater OpenSSH-Schlüssel für das Deployment, vollständig mit Kopf- und Schlusszeile, ohne Passphrase |
+| `VPS_HOST_KEY` | Öffentlicher Ed25519-Hostschlüssel des VPS, beginnend mit `ssh-ed25519` |
+| `VPS_PORT` | Optional bei einem anderen SSH-Port als 22 |
+
+Die bisherigen Environment-Secrets und die Variable `NEXTGIANT_DEPLOY_PREVIEW` werden nicht verwendet. Solange Pflichtwerte fehlen, erscheint eine Warnung und der SSH-Schritt wird übersprungen.
+
+### Einmalige Einrichtung
+
+Auf dem VPS in deiner vertrauten SSH-Sitzung Benutzer, Docker-Rechte und öffentlichen Server-Schlüssel prüfen.
 
 ```bash
-git --version
-docker compose version
-docker ps --format 'table {{.Names}}\t{{.Status}}'
-cd "$HOME"
-git clone --branch nextgiant-vps --single-branch https://github.com/IshakAtes/next-giant.git nextgiant-vps
-cd "$HOME/nextgiant-vps"
-bash preview.sh
-docker network ls --filter driver=bridge --format '{{.Name}}'
+whoami
+docker info >/dev/null && docker compose version
+cat /etc/ssh/ssh_host_ed25519_key.pub
 ```
 
-Bei Fehlern anhalten. Falls der Ordner schon existiert, den vorhandenen Checkout prüfen und keinen Ordner löschen. Für die Vorschau auf dem eigenen PC in einem zweiten Terminal den SSH-Tunnel öffnen. Ersetze `BENUTZER@SERVER` durch dein übliches SSH-Ziel.
+Der letzte Befehl liefert den Wert für `VPS_HOST_KEY`. Verwende nur die Datei mit der Endung `.pub`.
+
+Falls noch kein eigener Schlüssel für GitHub Actions existiert, auf deinem PC in Git Bash ein neues Paar erstellen. Bestehende Schlüssel nicht überschreiben. In der SSH-Zeile Benutzer, Server und bei Bedarf Port ersetzen.
+
+```bash
+mkdir -p ~/.ssh
+ssh-keygen -t ed25519 -C nextgiant-actions -f ~/.ssh/nextgiant_actions -N ''
+cat ~/.ssh/nextgiant_actions.pub | ssh -p 22 BENUTZER@SERVER 'umask 077; mkdir -p ~/.ssh; { printf "\nrestrict "; cat; } >> ~/.ssh/authorized_keys'
+```
+
+Unter Windows kopierst du den privaten Schlüssel in Git Bash mit `clip.exe < ~/.ssh/nextgiant_actions`. Direkt als `VPS_SSH_KEY` einfügen und die Zwischenablage anschließend leeren. Private Schlüssel gehören weder ins Projekt noch in den Chat.
+
+Der neue Schlüssel muss SSH-Befehle wie `docker image load` ausführen dürfen. Der frühere reine Commit-Befehl über `ops/deploy-preview.sh` eignet sich dafür nicht. Verwende einen eigenen Deployment-Benutzer und einen separaten Schlüssel. Schütze den Schreibzugriff auf das Repository, weil Workflows auf Repository-Secrets zugreifen können und Docker weitreichende Rechte auf dem VPS hat.
+
+### Start und Kontrolle
+
+Nach dem Eintragen der Secrets pushst du auf `nextgiant-vps` oder startest den aktuellen Push-Lauf in [Actions](https://github.com/IshakAtes/next-giant/actions/workflows/nextgiant-vps.yml) mit **Re-run all jobs** neu. Prüfe, dass der Schritt zur SSH-Übertragung erfolgreich gelaufen ist.
+
+Auf dem Server sollte der Healthcheck `{"ok": true}` melden.
+
+```bash
+docker ps --filter label=com.docker.compose.project=nextgiant-preview
+curl -fsS http://127.0.0.1:18087/healthz
+```
+
+Für den Aufruf vom PC öffne einen SSH-Tunnel mit deinem normalen SSH-Zugang.
 
 ```powershell
 ssh -N -L 127.0.0.1:18087:127.0.0.1:18087 BENUTZER@SERVER
 ```
 
-Öffne [die Vorschau](http://127.0.0.1:18087) auf dem PC. Strg+C schließt den Tunnel. Um den Vorschaudienst zu stoppen, führe im Projektordner auf dem VPS `docker compose -p nextgiant-preview -f compose.yaml -f compose.preview.yaml down` aus.
+Öffne [die Vorschau](http://127.0.0.1:18087) auf dem PC. Strg+C schließt den Tunnel.
 
-## GitHub Actions
+## Manuelle Einrichtung für Traefik und den öffentlichen Start
 
-[NextGiant VPS](.github/workflows/nextgiant-vps.yml) läuft bei Pushes auf `nextgiant-vps` und Pull Requests mit diesem Ziel. Die Prüfung umfasst JavaScript, Bash, Compose, den Image-Build, sechs Tests mit simuliertem Mailversand und einen HTTP-Test aller ausgelieferten Dateien. Die Prüfung braucht keine Secrets. Die Live-Domain und das Mailpostfach bleiben unverändert.
-
-### Optionale automatische Vorschau
-
-Für den manuellen Erststart ist dieser Abschnitt nicht nötig. Für automatische Updates muss der oben angelegte Checkout unter `~/nextgiant-vps` liegen. Das Deployment ist nur bei einem Push nach erfolgreichen Tests aktiv, wenn du es unten ausdrücklich einschaltest. Pull Requests erhalten keinen Deployment-Zugang.
-
-1. Verwende einen eigenen SSH-Schlüssel für die Vorschau. Behalte deinen normalen Login getrennt. Der Benutzer auf dem VPS braucht Docker-Rechte. Beschränke Schreibrechte auf dem GitHub-Branch auf vertrauenswürdige Personen, da der Branch Code auf dem VPS ausführen kann.
-2. Installiere auf dem VPS für diesen Benutzer den festen SSH-Befehl. Führe die folgenden Befehle im Checkout aus.
-
-```bash
-mkdir -p "$HOME/.ssh"
-chmod 700 "$HOME/.ssh"
-install -m 700 ops/deploy-preview.sh "$HOME/.ssh/nextgiant-preview"
-printf 'restrict,command="%s/.ssh/nextgiant-preview" ' "$HOME"
-cut -d' ' -f1,2 /etc/ssh/ssh_host_ed25519_key.pub
-```
-
-Die letzte Zeile ist der **öffentliche Server-Schlüssel** für `VPS_HOST_KEY`. Für die Anmeldung braucht es ein separates Schlüsselpaar. Trage in `~/.ssh/authorized_keys` für den Deployment-Benutzer eine **zusätzliche Zeile** mit dem eben ausgegebenen Präfix bis einschließlich des Leerzeichens und dem **öffentlichen Deployment-Schlüssel** ein. Bestehende Schlüssel behalten. Das folgende Beispiel zeigt die Form.
-
-```text
-restrict,command="/home/deploy/.ssh/nextgiant-preview" ssh-ed25519 DEIN_OEFFENTLICHER_DEPLOYMENT_SCHLUESSEL
-```
-
-3. Richte auf GitHub unter **Settings → Environments** die Umgebung `nextgiant-preview` ein. Beschränke die Deployment-Branches auf `nextgiant-vps`. Lege dort diese vier Environment Secrets an.
-
-| Name | Wert |
-| --- | --- |
-| `VPS_HOST` | Server-IP oder SSH-Hostname ohne Benutzer und Port |
-| `VPS_USER` | Linux-Benutzer des Checkouts |
-| `VPS_SSH_KEY` | Vollständiger privater Schlüssel des separaten Deployment-Schlüsselpaares im OpenSSH-Format ohne Passphrase |
-| `VPS_HOST_KEY` | Geprüfter öffentlicher Server-Schlüssel einschließlich `ssh-ed25519`, ohne Kommentar oder Hostnamen |
-
-4. Setze unter **Settings → Secrets and variables → Actions → Variables** die Repository-Variable `NEXTGIANT_DEPLOY_PREVIEW` auf `true`. Bei einem anderen SSH-Port setze dort zusätzlich `VPS_PORT`. Standard ist 22.
-5. Beim nächsten Push fordert der Workflow nur den geprüften Commit an. Das Server-Skript prüft die Branch-Spitze, verweigert lokale Änderungen und aktualisiert den Checkout ausschließlich per Fast-Forward. Ein veralteter Lauf kann die Vorschau nicht zurücksetzen. Zum Deaktivieren die Variable wieder entfernen. Die separate Live-Konfiguration folgt weiter unten.
-
-Private Schlüssel bleiben außerhalb des Projekts. Der automatische Ablauf verwendet den eingeschränkten SSH-Befehl und prüft den hinterlegten öffentlichen Server-Schlüssel. Wenn du das Skript für den SSH-Befehl änderst, prüfe die Änderungen und installiere die Datei erneut.
-
-## Alternative ohne GitHub
-
-**Du hast den Git-Checkout auf deinem PC.** Öffne Git Bash im Projektordner und starte `bash push-vps.sh`. Gib dein übliches SSH-Ziel ein, etwa `benutzer@server`. Bei einem anderen Port oder eigenem Schlüssel kannst du einen SSH-Alias nutzen. Prüfe bei der ersten Verbindung den Host-Schlüsselfingerabdruck. SSH kann mehrmals nach der Anmeldung fragen. Das Skript richtet auf dem VPS das private Git-Repository `~/nextgiant-git/site.git` und den Checkout `~/nextgiant-git/site` ein, pusht den aktuellen Commit ohne Force und ruft dort `bash preview.sh` auf. Für Updates lokal Änderungen committen und dasselbe Skript erneut starten. Der private Weg benötigt keinen Zugang zu GitHub.
+Die folgenden Abschnitte setzen einen eigenen Projektordner auf dem VPS voraus. Das automatische Deployment oben aktualisiert ausschließlich die interne Vorschau. Die Live-Konfiguration wird separat eingerichtet. Für den manuellen Weg kannst du die Dateien bei Bedarf mit `git clone --branch nextgiant-vps --single-branch https://github.com/IshakAtes/next-giant.git` abrufen.
 
 ## 1. Traefik separat prüfen
 
