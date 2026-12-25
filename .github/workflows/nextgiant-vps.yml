@@ -1,0 +1,95 @@
+name: NextGiant VPS
+
+on:
+  push:
+    branches: [nextgiant-vps]
+  pull_request:
+    branches: [nextgiant-vps]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Tests und Docker-Vorschau
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      COMPOSE_FILE: compose.yaml:compose.preview.yaml
+      COMPOSE_PROJECT_NAME: nextgiant-ci
+    steps:
+      - name: Quellcode auschecken
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Skripte und Compose-Dateien prüfen
+        shell: bash
+        run: |
+          set -euo pipefail
+          for script in *.sh ops/*.sh; do bash -n "$script"; done
+          for script in public/*.js; do node --check "$script"; done
+          docker compose config --quiet
+          TRAEFIK_NETWORK=ci-net TRAEFIK_HTTP=web TRAEFIK_HTTPS=websecure TRAEFIK_RESOLVER=ci-resolver \
+            docker compose -f compose.yaml -f compose.traefik.yaml config --quiet
+      - name: Docker-Image bauen und sechs Anwendungstests ausführen
+        run: |
+          docker compose build site
+          docker compose run --rm --no-deps -T -v "$PWD/test_server.py:/app/test_server.py:ro" \
+            site python -B -m unittest -v test_server
+      - name: Website im laufenden Container prüfen
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker compose up -d --no-build --wait --wait-timeout 120 site
+          url=http://127.0.0.1:18087
+          curl -fsS --max-time 10 "$url/healthz" | jq -e '.ok == true'
+          curl -fsS --max-time 10 "$url/api/contact" | jq -e '.enabled == false'
+          curl -fsS --max-time 10 "$url/" | cmp - public/index.html
+          for asset in public/*; do
+            curl -fsS --max-time 10 "$url/${asset#public/}" | cmp - "$asset"
+          done
+      - name: Fehlerprotokoll anzeigen
+        if: failure()
+        run: docker compose logs --tail=60 site
+      - name: Testcontainer entfernen
+        if: always()
+        run: docker compose down
+
+  deploy:
+    name: Private Vorschau auf dem VPS aktualisieren
+    needs: verify
+    if: github.event_name == 'push' && github.ref == 'refs/heads/nextgiant-vps' && vars.NEXTGIANT_DEPLOY_PREVIEW == 'true'
+    runs-on: ubuntu-24.04
+    environment: nextgiant-preview
+    permissions: {}
+    timeout-minutes: 10
+    concurrency:
+      group: nextgiant-vps-preview
+      cancel-in-progress: false
+    steps:
+      - name: Geprüften Commit über eingeschränkten SSH-Zugang anfordern
+        shell: bash
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_HOST_KEY: ${{ secrets.VPS_HOST_KEY }}
+          VPS_PORT: ${{ vars.VPS_PORT || '22' }}
+        run: |
+          set -euo pipefail
+          : "${VPS_HOST:?VPS_HOST fehlt}" "${VPS_USER:?VPS_USER fehlt}"
+          : "${VPS_HOST_KEY:?VPS_HOST_KEY fehlt}" "${VPS_SSH_KEY:?VPS_SSH_KEY fehlt}"
+          [[ "$VPS_PORT" =~ ^[1-9][0-9]{0,4}$ && "$VPS_PORT" -le 65535 ]]
+          [[ "$VPS_HOST" =~ ^[a-zA-Z0-9:][a-zA-Z0-9.:-]*$ && "$VPS_USER" =~ ^[a-zA-Z_][a-zA-Z0-9_-]*$ ]]
+          [[ "$VPS_HOST_KEY" =~ ^ssh-ed25519[[:blank:]][A-Za-z0-9+/=]+$ ]]
+          umask 077
+          ssh_dir=$(mktemp -d)
+          trap 'rm -rf -- "$ssh_dir"' EXIT
+          printf '%s\n' "$VPS_SSH_KEY" | tr -d '\r' > "$ssh_dir/key"
+          unset VPS_SSH_KEY
+          printf 'nextgiant-vps %s\n' "$VPS_HOST_KEY" > "$ssh_dir/known_hosts"
+          ssh -T -F /dev/null -i "$ssh_dir/key" -p "$VPS_PORT" \
+            -o BatchMode=yes -o ConnectTimeout=15 -o IdentitiesOnly=yes \
+            -o StrictHostKeyChecking=yes -o HostKeyAlias=nextgiant-vps \
+            -o UserKnownHostsFile="$ssh_dir/known_hosts" -o GlobalKnownHostsFile=/dev/null \
+            -l "$VPS_USER" "$VPS_HOST" "$GITHUB_SHA"

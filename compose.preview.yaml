@@ -1,0 +1,6 @@
+services:
+  site:
+    labels:
+      de.nextgiant.preview: "nextgiant-vps-v1"
+    ports:
+      - "127.0.0.1:${PREVIEW_PORT:-18087}:8080"

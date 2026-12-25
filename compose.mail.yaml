@@ -1,0 +1,10 @@
+services:
+  site:
+    environment:
+      SMTP_ENABLED: "1"
+      SMTP_LOGIN: "${SMTP_LOGIN:-office@nextgiant.de}"
+    secrets:
+      - smtp_password
+secrets:
+  smtp_password:
+    file: ./secrets/smtp_password
