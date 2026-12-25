@@ -1,0 +1,182 @@
+name: NextGiant VPS
+
+on:
+  push:
+    branches: [nextgiant-vps, main]
+  pull_request:
+    branches: [nextgiant-vps, main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nextgiant-vps-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Docker-Image bauen, testen und bereitstellen
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      COMPOSE_FILE: compose.yaml:compose.preview.yaml
+      COMPOSE_PROJECT_NAME: nextgiant-ci
+      TARGET: ${{ github.ref == 'refs/heads/main' && 'live' || 'preview' }}
+      TRAEFIK_NETWORK: traefik-proxy
+      TRAEFIK_HTTP: web
+      TRAEFIK_HTTPS: websecure
+      TRAEFIK_RESOLVER: letsencrypt
+    steps:
+      - name: Quellcode auschecken
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Skripte und Compose-Dateien prüfen
+        shell: bash
+        run: |
+          set -euo pipefail
+          for script in *.sh ops/*.sh; do bash -n "$script"; done
+          for script in public/*.js; do node --check "$script"; done
+          docker compose config --quiet
+          docker compose -f compose.yaml -f compose.traefik.yaml config --quiet
+      - name: Docker-Image bauen und sechs Anwendungstests ausführen
+        run: |
+          docker compose build site
+          docker compose run --rm --no-deps -T -v "$PWD/test_server.py:/app/test_server.py:ro" \
+            site python -B -m unittest -v test_server
+      - name: Website im laufenden Container prüfen
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker compose up -d --no-build --wait --wait-timeout 120 site
+          url=http://127.0.0.1:18087
+          curl -fsS --max-time 10 "$url/healthz" | jq -e '.ok == true'
+          curl -fsS --max-time 10 "$url/api/contact" | jq -e '.enabled == false'
+          curl -fsS --max-time 10 "$url/" | cmp - public/index.html
+          for asset in public/*; do
+            curl -fsS --max-time 10 "$url/${asset#public/}" | cmp - "$asset"
+          done
+      - name: Getestetes Image und Compose-Konfiguration vorbereiten
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker image tag "$(docker compose images -q site)" "nextgiant-vps:$TARGET"
+          # Beide Varianten nach dem erneuten Einlesen durch Compose prüfen.
+          for target in preview live; do
+            override=compose.preview.yaml
+            if [[ "$target" == live ]]; then override=compose.traefik.yaml; fi
+            out="$RUNNER_TEMP/$target.json"
+            docker compose -p "nextgiant-$target" -f compose.yaml -f "$override" config --format json |
+              jq --arg image "nextgiant-vps:$target" 'del(.services.site.build) | .services.site.image = $image' > "$out"
+            docker compose -p "nextgiant-$target" -f "$out" config --format json |
+              jq -e --arg target "$target" '
+                .services.site as $site |
+                ($site.image == ("nextgiant-vps:" + $target)) and
+                (if $target == "live" then
+                  ($site.ports == null) and (.networks.default.external == true) and
+                  (.networks.default.name == env.TRAEFIK_NETWORK) and
+                  ($site.labels["traefik.enable"] == "true") and
+                  ($site.labels["traefik.http.middlewares.nextgiant-apex.redirectregex.replacement"] |
+                    gsub("\\$\\$"; "$") == "https://nextgiant.de/$1")
+                else
+                  ($site.ports[0].host_ip == "127.0.0.1") and ($site.labels["traefik.enable"] == "false")
+                end)' >/dev/null
+          done
+      - name: Zugang zum VPS prüfen
+        if: github.event_name == 'push'
+        id: ssh
+        shell: bash
+        env:
+          READY: ${{ secrets.VPS_HOST != '' && secrets.VPS_USER != '' && secrets.VPS_SSH_KEY != '' && secrets.VPS_HOST_KEY != '' }}
+        run: |
+          if [[ "$READY" != true ]]; then
+            echo "::error::Für das Deployment fehlen Repository-Secrets."
+            exit 1
+          fi
+          head=$(git ls-remote --exit-code origin "$GITHUB_REF" | cut -f1)
+          if [[ "$head" == "$GITHUB_SHA" ]]; then
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Eine neuere Version liegt vor. Dieser Commit wird nicht ausgerollt."
+          fi
+      - name: Docker-Image per SSH übertragen und Container starten
+        if: steps.ssh.outputs.deploy == 'true'
+        shell: bash
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_HOST_KEY: ${{ secrets.VPS_HOST_KEY }}
+          VPS_PORT: ${{ secrets.VPS_PORT || '22' }}
+        run: |
+          set -euo pipefail
+          [[ "$VPS_PORT" =~ ^[1-9][0-9]{0,4}$ && "$VPS_PORT" -le 65535 ]]
+          [[ "$VPS_HOST" =~ ^[a-zA-Z0-9:][a-zA-Z0-9.:-]*$ && "$VPS_USER" =~ ^[a-zA-Z_][a-zA-Z0-9_-]*$ ]]
+          read -r type key _ <<< "${VPS_HOST_KEY//$'\r'/}"
+          [[ "$type" == ssh-ed25519 && "$key" =~ ^[A-Za-z0-9+/=]+$ ]]
+          umask 077
+          dir=$(mktemp -d)
+          trap 'rm -rf -- "$dir"' EXIT
+          printf '%s\n' "$VPS_SSH_KEY" | tr -d '\r' > "$dir/key"
+          unset VPS_SSH_KEY
+          printf 'nextgiant-vps %s %s\n' "$type" "$key" > "$dir/known_hosts"
+          remote=(ssh -T -F /dev/null -i "$dir/key" -p "$VPS_PORT"
+            -o BatchMode=yes -o ConnectTimeout=15 -o IdentitiesOnly=yes
+            -o StrictHostKeyChecking=yes -o HostKeyAlias=nextgiant-vps
+            -o UserKnownHostsFile="$dir/known_hosts" -o GlobalKnownHostsFile=/dev/null
+            -l "$VPS_USER" "$VPS_HOST")
+          "${remote[@]}" "sh -s -- '$TARGET' '$TRAEFIK_NETWORK'" <<'REMOTE'
+          set -eu
+          target=$1
+          network=$2
+          docker compose version
+          ids=$(docker ps -aq --filter "label=com.docker.compose.project=nextgiant-$target")
+          for id in $ids; do
+            test "$(docker inspect -f "{{index .Config.Labels \"de.nextgiant.$target\"}}" "$id")" = nextgiant-vps-v1 ||
+              { echo "Compose-Projekt ist bereits anderweitig belegt." >&2; exit 1; }
+          done
+          if docker network inspect "$network" >/dev/null; then
+            echo "Docker-Netz für Traefik ist vorhanden."
+          elif [ "$target" = live ]; then
+            echo "Das Docker-Netz für Traefik fehlt." >&2
+            exit 1
+          fi
+          proxy=traefik-fucn-traefik-1
+          if [ "$(docker inspect -f '{{.State.Running}}' "$proxy" 2>/dev/null)" = true ]; then
+            if docker inspect -f '{{range .Args}}{{println .}}{{end}}' "$proxy" | grep -Eiq '^--providers\.docker(=true|$|\.)'; then
+              echo "Traefik hat Docker-Provider-Optionen."
+            fi
+            if [ "$(docker inspect -f '{{.HostConfig.NetworkMode}}' "$proxy")" = host ]; then
+              echo "Traefik läuft im Host-Netz."
+            elif docker inspect -f '{{range $n, $_ := .NetworkSettings.Networks}}{{println $n}}{{end}}' "$proxy" | grep -Fxq "$network"; then
+              echo "Traefik ist mit dem gemeinsamen Netzwerk verbunden."
+            else
+              echo "::warning::Traefik hat keine direkte Verbindung zum konfigurierten Netzwerk."
+            fi
+          fi
+          REMOTE
+          docker image save "nextgiant-vps:$TARGET" | gzip -1 | "${remote[@]}" 'docker image load'
+          "${remote[@]}" "docker compose -p nextgiant-$TARGET -f - up -d --no-build --pull never --wait --wait-timeout 120 site" < "$RUNNER_TEMP/$TARGET.json"
+          echo "VPS-Container nextgiant-$TARGET für $GITHUB_SHA ist gesund." >> "$GITHUB_STEP_SUMMARY"
+      - name: HTTPS und www-Weiterleitung prüfen
+        if: steps.ssh.outputs.deploy == 'true' && github.ref == 'refs/heads/main'
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in {1..18}; do
+            if curl -fsS --max-time 8 https://nextgiant.de/healthz | jq -e '.ok == true' >/dev/null &&
+               curl -fsS --max-time 8 https://nextgiant.de/ | cmp -s - public/index.html &&
+               [[ "$(curl -fsS --max-time 8 -o /dev/null -w '%{redirect_url}' https://www.nextgiant.de/healthz)" == https://nextgiant.de/healthz ]]; then
+              echo "https://nextgiant.de und die www-Weiterleitung sind erreichbar." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::Der Container läuft. Bitte DNS, Traefik und die Zertifikatsausstellung prüfen."
+          exit 1
+      - name: Fehlerprotokoll des Testcontainers anzeigen
+        if: failure()
+        run: docker compose logs --tail=60 site
+      - name: Testcontainer auf dem Runner entfernen
+        if: always()
+        run: docker compose down

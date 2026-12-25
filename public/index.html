@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="NextGiant AI entwickelt intelligente Geschäftssysteme für Vertriebsautomatisierung, Prozessintegration und produktive KI-Agenten.">
+<meta name="theme-color" content="#f7f9fc"><title>NextGiant AI — Intelligent Business Systems</title>
+<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="care.css"><link rel="stylesheet" href="studio.css"><link rel="stylesheet" href="demos.css"><link rel="icon" href="favicon.png" type="image/png">
+</head>
+<body>
+<a class="skip" href="#main">Zum Inhalt springen</a>
+<header class="header">
+  <div class="wrap nav">
+    <a class="brand" href="#start" aria-label="NextGiant AI Startseite"><span class="mark">N<i></i></span><span>NextGiant <em>AI</em></span></a>
+    <button class="menu" aria-label="Menü öffnen" aria-expanded="false" aria-controls="navigation">Menü <span aria-hidden="true">☰</span></button>
+    <nav id="navigation" aria-label="Hauptnavigation">
+      <a href="#loesungen">Leistungen</a><a href="#praxis">Praxisbeispiel</a><a href="#ablauf">Ablauf</a><a href="#pilot">Pilotprojekt</a><a href="#faq">FAQ</a>
+    </nav>
+    <a class="button small nav-cta" href="#kontakt">Erstgespräch anfragen</a>
+  </div>
+</header>
+<main id="main">
+<section class="hero" id="start">
+ <div class="wrap hero-grid">
+  <div class="hero-copy">
+    <div class="eyebrow">Intelligent Business Systems</div>
+    <h1>KI-Agenten für<br><span>Ihr Unternehmen.</span></h1>
+    <p>Wir entwickeln KI-Agenten, die Kunden betreuen, Aufträge erfassen und Ihre Software verbinden. Gemeinsam entscheiden wir, welche Aufgaben die KI übernimmt und wann Ihr Team gefragt ist.</p>
+    <div class="actions">
+      <a class="button" href="#loesungen">Leistungen &amp; Demos</a>
+      <button class="button secondary" type="button" id="watch"><i class="play-icon" aria-hidden="true"></i>Chat abspielen</button>
+    </div>
+  </div>
+  <div class="showcase" id="whatsapp" role="region" aria-label="Automatische WhatsApp-Demo" tabindex="-1">
+    <div class="phone">
+      <div class="screen">
+        <div class="statusline" aria-hidden="true"><span>09:43</span><i class="camera"></i><span class="signals"><i></i><i></i><i></i><i></i><b></b></span></div>
+        <div class="chat-header">
+          <div class="person">MM</div>
+          <div><strong>Max Mustermann</strong><small id="presence">Stromvertrag · Beispielkunde</small></div>
+          <span class="channel-title">WhatsApp</span>
+        </div>
+        <div class="wall">
+          <div class="thread" id="thread" role="log" aria-label="Gespräch mit Herrn Mustermann" aria-live="off" tabindex="0">
+            <div class="chat-text from-ai attachment" data-at="0" data-message="intro" data-phase="Angebot gesendet">
+              <b>KI-Assistent</b>
+              <a class="file" href="muster-stromangebot.pdf" target="_blank" rel="noopener" aria-label="Musterangebot als PDF in einem neuen Tab öffnen"><span class="pdf-icon">PDF</span><span><strong>Musterangebot.pdf</strong><small>Ø 87 € im Monat · 3.000 kWh/Jahr</small></span></a>
+              <span>Guten Morgen, Herr Mustermann! Ihre Preisgarantie endet am 31. August. Ich habe schon ein neues Stromangebot für Sie vorbereitet. Wenn Ihnen das Angebot zusagt, reicht ein kurzes „OK“. Dann bereite ich den Vertrag vor.</span><time>09:41</time>
+            </div>
+            <div class="chat-text from-customer" data-at="7800" data-message="ok" data-phase="OK erhalten">
+              <b>Max Mustermann</b><span>OK, gerne!</span><time>09:42</time>
+            </div>
+            <div class="chat-text from-ai" data-at="9800" data-message="check" data-phase="Daten abgleichen">
+              <span>Stimmen Ihre Daten noch oder hat sich etwas geändert?</span><time>09:42</time>
+            </div>
+            <div class="chat-text from-customer" data-at="13400" data-message="confirmed" data-phase="Daten bestätigt">
+              <span>Es hat sich nichts geändert.</span><time>09:43</time>
+            </div>
+            <div class="chat-text from-ai attachment" data-at="15900" data-message="contract" data-phase="Vertrag zur Unterschrift">
+              <a class="file" href="muster-stromvertrag.pdf" target="_blank" rel="noopener" aria-label="Mustervertrag als PDF in einem neuen Tab öffnen"><span class="pdf-icon">PDF</span><span><strong>Mustervertrag.pdf</strong><small>1 Seite · Muster öffnen</small></span></a>
+              <span>Danke, Herr Mustermann! Hier ist Ihr Vertrag zur Unterschrift.</span><time>09:43</time>
+            </div>
+            <div class="indicator" id="writing" hidden><span id="writer"></span><i></i><i></i><i></i></div>
+          </div>
+        </div>
+        <div class="playback">
+          <div class="progress"><div id="elapsed"></div></div>
+          <span id="phase" role="status">Vertrag zur Unterschrift</span>
+          <button type="button" id="pause" aria-label="Demo pausieren" title="Pausieren"><span class="pause-icon" aria-hidden="true"></span></button>
+          <button type="button" id="replay" aria-label="Demo neu starten" title="Neu starten"><span aria-hidden="true">↻</span></button>
+        </div>
+      </div>
+    </div>
+    <p class="caption">WhatsApp-Demo · Fiktive Vertragsdaten</p>
+  </div>
+ </div>
+</section>
+<section class="wrap section" id="loesungen">
+  <div class="eyebrow">Leistungen</div>
+  <h2 id="examples-heading">Welche Aufgaben kann die KI übernehmen?</h2>
+  <div id="examples" hidden role="region" aria-labelledby="examples-heading">
+    <div class="examples-note">
+      <span>Automatische Demos mit fiktiven Daten</span>
+      <label class="example-mode"><input type="checkbox" id="example-sequence" checked><span aria-hidden="true"></span>Alle nacheinander</label>
+    </div>
+    <div class="example-grid">
+      <div class="example-list" role="group" aria-label="Leistungsbereich auswählen"></div>
+      <div class="example-view" id="example-view">
+        <h3 id="example-heading"></h3>
+        <div class="example-player">
+          <div class="example-scene" aria-labelledby="example-heading" role="group" aria-live="off"></div>
+          <div class="example-line" aria-hidden="true"><div></div></div>
+          <div class="example-controls">
+            <button type="button" class="example-toggle"></button>
+            <div class="example-status"><span></span><i aria-hidden="true"></i></div>
+            <button type="button" class="example-rewind" title="Von vorne abspielen" aria-label="Aktuelles Beispiel neu starten"></button>
+          </div>
+        </div>
+        <div class="example-description"></div>
+      </div>
+    </div>
+  </div>
+  <div class="services">
+    <article class="focus-service" data-example="sales">
+      <div class="service-icon"><i class="bars"></i></div>
+      <div class="tested">Im eigenen Vertrieb erprobt</div>
+      <h3>Vertrieb &amp; Kundenbetreuung</h3>
+      <p>Der Agent schickt das Angebot mit der ersten Nachricht. Nach dem OK des Kunden gleicht er die Daten ab. Stimmen sie noch, schickt er den Vertrag zur Unterschrift.</p>
+      <a class="service-link" href="#praxis">Zum Praxisbeispiel</a>
+    </article>
+    <article data-example="order"><div class="service-icon"><i class="paper"></i></div>
+      <h3>Aufträge &amp; Dokumente</h3>
+      <p>Die KI liest Bestellungen aus E-Mails und PDFs, gleicht Artikelnummern ab und markiert unklare Mengen zur Prüfung.</p>
+      <a class="service-link" href="#kontakt" data-topic="Aufträge &amp; Dokumente">Auftragserfassung anfragen</a>
+    </article>
+    <article data-example="sync"><div class="service-icon"><i class="connect"></i></div>
+      <h3>Systemintegration</h3>
+      <p>Wir verbinden CRM, Warenwirtschaft und Versand. Die KI ordnet Änderungen dem richtigen Auftrag zu und überträgt sie in die angebundenen Systeme.</p>
+      <a class="service-link" href="#kontakt" data-topic="AI Integration">Integration anfragen</a>
+    </article>
+    <article data-example="support"><div class="service-icon"><i class="speech"></i></div>
+      <h3>Kommunikation &amp; Service</h3>
+      <p>Ein Assistent beantwortet häufige Fragen per Chat oder E-Mail, nimmt Rückrufwünsche auf und übergibt Sonderfälle an Ihr Team.</p>
+      <a class="service-link" href="#kontakt" data-topic="Kommunikation &amp; Service">Serviceassistent anfragen</a>
+    </article>
+    <article data-example="digest"><div class="service-icon"><i class="route"></i></div>
+      <h3>Interne Abläufe &amp; Berichte</h3>
+      <p>Die KI bündelt Aufgaben aus E-Mails, Kalender und CRM. Morgens sieht Ihr Team, was zuerst ansteht und welche Fristen heute ablaufen.</p>
+      <a class="service-link" href="#kontakt" data-topic="Interne Abläufe &amp; Berichte">Automatisierung anfragen</a>
+    </article>
+    <article data-example="knowledge"><div class="service-icon"><i class="lock"></i></div>
+      <h3>Private KI &amp; Firmenwissen</h3>
+      <p>Wir machen Handbücher und interne Dokumente durchsuchbar. Ihr Team erhält Antworten mit Fundstellen, auf Wunsch in Ihrer eigenen IT-Umgebung.</p>
+      <a class="service-link" href="#kontakt" data-topic="Private KI &amp; Firmenwissen">Private KI anfragen</a>
+    </article>
+  </div>
+</section>
+<section class="case-section" id="praxis"><div class="wrap case-grid">
+  <div class="case-copy">
+    <div class="eyebrow light">Praxisbeispiel · Energievertrieb</div>
+    <h2>Kunden vor Ablauf der Preisgarantie erreichen.</h2>
+    <p>In unserem Strom- und Gasvertrieb erkennt ein KI-Agent, wann eine Preisgarantie ausläuft. Er bereitet ein neues Angebot vor und meldet sich im Teamchat.</p>
+    <p>Unser Team prüft das Angebot und gibt den Versand frei. Sie entscheiden selbst, welche Fristen, Kontaktwege und Freigaben für Ihr Unternehmen gelten.</p>
+    <a class="button white" href="#kontakt" data-topic="Vertriebsagent">Vertriebsagent anfragen</a>
+  </div>
+  <div class="internal-example">
+    <h3>So läuft eine Wiedervorlage ab</h3>
+    <ol class="timeline">
+      <li><b>Frist erkennen</b><p>Der Agent vergleicht das Ende der Preisgarantie mit der von Ihrem Team gewählten Vorlaufzeit.</p></li>
+      <li><b>Hinweis im Teamchat</b><p>„Die Preisgarantie von Herrn Mustermann endet am 31. August. Das neue Angebot ist vorbereitet.“</p></li>
+      <li><b>Freigabe durch den Vertrieb</b><p>„Das Angebot passt. Schick es ihm bitte per WhatsApp.“</p></li>
+    </ol>
+    <p>Herr Mustermann erhält das Angebot direkt mit der ersten Nachricht. Mit seinem „OK“ bittet er den Agenten, den Vertrag vorzubereiten. Bestätigt er, dass seine Daten noch stimmen, bekommt er den Vertrag zur Unterschrift. Bei Änderungen übernimmt unser Team.</p>
+    <div class="case-links"><button class="case-link" id="watchAgain">WhatsApp-Chat abspielen</button><button class="case-link" type="button" data-dialog="variants" data-play>Weitere Antworten testen</button></div>
+  </div>
+</div></section>
+<section class="wrap section" id="ablauf">
+  <div class="eyebrow">Zusammenarbeit</div>
+  <h2>So starten wir Ihr Projekt</h2>
+  <div class="process">
+    <article><h3>Prozess auswählen</h3><p>Sie zeigen uns einen typischen Vorgang. Wir klären, was heute Zeit kostet und woran Sie den Nutzen messen möchten.</p></article>
+    <article><h3>Pilot entwickeln</h3><p>Wir binden eine Datenquelle an und legen gemeinsam fest, welche Schritte die KI selbst ausführen darf.</p></article>
+    <article><h3>Ergebnisse prüfen</h3><p>Anhand von Beispielen prüfen wir Bearbeitungszeit, Fehler und Sonderfälle. Sie entscheiden, ob die Lösung in Betrieb geht.</p></article>
+  </div>
+</section>
+<section class="pilot-section" id="pilot"><div class="wrap pilot-grid">
+  <div><div class="eyebrow">Pilotprojekt</div>
+    <h2>Testen Sie die KI an einem eigenen <span>Geschäftsprozess.</span></h2>
+    <p>Wählen Sie zum Beispiel die Bearbeitung einer Angebotsanfrage oder die Erfassung einer Bestellung. Im kostenlosen Erstgespräch klären wir, was sich mit Ihren Daten umsetzen lässt.</p>
+  </div>
+  <div class="price-card">
+    <div class="price"><small>ab</small> 490 €<span>netto · einmalig</span></div>
+    <ul><li>Analyse eines klar abgegrenzten Ablaufs</li><li>Anbindung einer geeigneten Datenquelle</li><li>Individueller KI-Workflow mit vereinbarten Freigaben</li><li>Test mit Beispieldaten und gemeinsame Auswertung</li></ul>
+    <a class="button full" href="#kontakt" data-topic="Pilotprojekt ab 490 €">Pilotprojekt anfragen</a>
+    <small class="price-note">Optionaler Betrieb ab 99 € netto pro Monat. Komplexe Schnittstellen kalkulieren wir separat.</small>
+  </div>
+</div></section>
+<section class="section wrap about"><div><div class="eyebrow">Über NextGiant AI</div><h2>Aus dem Vertrieb in die Entwicklung</h2></div>
+<div><p>Die Idee für NextGiant AI entstand im eigenen Energievertrieb. Wir wollten erkennen, wann ein neues Angebot für unsere Kunden sinnvoll ist.</p>
+<p>Heute verbinden wir diese Vertriebserfahrung mit Webentwicklung, DevSecOps und industrieller Automatisierung. Gemeinsam mit Ihrem Team legen wir Zugriffsrechte, Freigaben und den Umgang mit Ausnahmen fest.</p></div></section>
+<section class="faq section" id="faq"><div class="wrap faq-grid"><div><div class="eyebrow"><span class="line"></span> Häufige Fragen</div><h2>Gut zu wissen.</h2></div><div class="accordions"><details><summary>Wie kontaktiert der Agent meine Kunden?</summary><p>Sie bestimmen, welche Kanäle wir anbinden und welche Nachrichten Sie vorab prüfen möchten. Im Beispiel ist die Zustimmung zum gewählten Kontaktweg hinterlegt. Bei fehlender Zustimmung bleibt der Versand gesperrt. Wünscht der Kunde keinen weiteren Kontakt, vermerkt der Agent das im CRM. Die WhatsApp-Demo nutzt einen fiktiven Tarif und zeigt einen für den Versand freigegebenen Ablauf.</p></details><details><summary>Was passiert, wenn jemand nicht antwortet?</summary><p>Wir vereinbaren mit Ihnen, nach welcher Frist der Agent eine Wiedervorlage einträgt. Ihr Team entscheidet, ob es noch einmal nachfragt. Unklare Antworten leitet der Agent an eine Ansprechperson weiter.</p></details><details><summary>Kann ich meine bisherige Software behalten?</summary><p>In der Regel ja. Wir prüfen, welche Schnittstellen, Exporte und zulässigen Integrationswege Ihre Systeme bereits anbieten.</p></details><details><summary>Wie lange dauert ein Pilot?</summary><p>Das hängt von Datenqualität, Schnittstellen und Umfang ab. Nach dem Erstgespräch vereinbaren wir einen konkreten Zeitrahmen und die Abnahmekriterien.</p></details><details><summary>Arbeitet die KI vollständig autonom?</summary><p>Nicht zwangsläufig. Bei kritischen Aktionen empfehlen wir bewusst menschliche Freigaben, minimale Rechte und klare Eskalationen.</p></details><details><summary>Wo werden meine Daten verarbeitet?</summary><p>Das legen wir vor Projektbeginn anhand Ihrer Anforderungen fest. Je nach Lösung kommen geeignete Cloud-Angebote oder kundeneigene Infrastruktur infrage.</p></details><details><summary>Was kostet die laufende Betreuung?</summary><p>Der Betrieb beginnt je nach vereinbartem Umfang ab 99 € netto monatlich. Individuelle Integrationen, KI-Verbrauch und Zusatzleistungen werden transparent kalkuliert.</p></details></div></div></section>
+<section class="contact section" id="kontakt">
+  <div class="wrap contact-grid">
+    <div>
+      <div class="eyebrow light"><span class="line"></span> Kontakt</div>
+      <h2>Welche Aufgabe möchten Sie abgeben?</h2>
+      <p>Beschreiben Sie kurz, wie Ihr Team heute arbeitet und welche Anwendungen Sie nutzen.</p>
+      <a class="contact-address" id="officeEmail" href="mailto:office@nextgiant.de">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m3 6 9 7 9-7"/></svg>
+        office@nextgiant.de
+      </a>
+      <div class="contact-note"><b>Unverbindliches Erstgespräch</b><br>Wir besprechen Ihren Anwendungsfall, Ihren aktuellen Ablauf und mögliche nächste Schritte.</div>
+    </div>
+    <form class="contact-form" id="inquiry" method="post" hidden>
+      <h3>Projektanfrage</h3>
+      <div hidden aria-hidden="true">
+        <input type="text" name="website" value="" tabindex="-1" autocomplete="off" aria-label="Bitte leer lassen">
+      </div>
+      <div class="field-grid">
+        <label>Name<input name="name" maxlength="100" autocomplete="name" required placeholder="Ihr Name"></label>
+        <label>Unternehmen<input name="company" maxlength="150" autocomplete="organization" required placeholder="Firmenname"></label>
+      </div>
+      <label>Geschäftliche E-Mail<input type="email" name="email" maxlength="254" autocomplete="email" required placeholder="name@unternehmen.de"></label>
+      <label>Interesse<select name="topic" id="topic" required>
+        <option value="" selected disabled>Leistung auswählen</option>
+        <option>Vertriebsagent</option><option>Aufträge &amp; Dokumente</option><option>AI Integration</option>
+        <option>Kommunikation &amp; Service</option><option>Interne Abläufe &amp; Berichte</option>
+        <option>Private KI &amp; Firmenwissen</option><option>Pilotprojekt ab 490 €</option><option>Sonstiges Vorhaben</option>
+      </select></label>
+      <label>Welchen Prozess möchten Sie automatisieren?<textarea name="message" rows="4" maxlength="4000" required placeholder="Beschreiben Sie Ihren aktuellen Ablauf kurz."></textarea></label>
+      <button class="button full" type="submit" id="contactSubmit" aria-controls="contactStatus formResult" aria-describedby="contactHint">E-Mail vorbereiten</button>
+      <small id="contactHint">Sie prüfen den Entwurf und senden ihn anschließend in Ihrem E-Mail-Programm an office@nextgiant.de.</small>
+      <p id="contactStatus" role="status" aria-atomic="true" tabindex="-1"></p>
+      <div class="form-result" hidden id="formResult">
+        <label>Ihr Anfrageentwurf<textarea id="draft" rows="7" readonly></textarea></label>
+        <a class="button full" id="openMail">E-Mail-Programm öffnen</a>
+        <small id="copyHint"></small>
+        <button type="button" class="button secondary full" id="copyDraft">Text kopieren</button>
+        <p class="feedback" role="status" id="feedback"></p>
+      </div>
+    </form>
+  </div>
+</section>
+</main>
+<footer><div class="wrap footer-grid"><div><a href="#start" class="brand"><span class="mark">N<i></i></span><span>NextGiant <em>AI</em></span></a><p>Intelligente Geschäftssysteme für den Mittelstand.</p><a class="footer-email" href="mailto:office@nextgiant.de">office@nextgiant.de</a></div><div class="footer-links"><a href="#loesungen">Leistungen</a><a href="#praxis">Praxisbeispiel</a><a href="#pilot">Pilotprojekt</a></div><div class="footer-links"><button data-dialog="imprint">Impressum</button><button data-dialog="privacy">Datenschutz</button></div></div><div class="wrap footer-bottom"><span>© 2026 NextGiant AI</span><span>Intelligent Business Systems</span></div></footer>
+<dialog id="variants" aria-labelledby="variant-heading"><div class="dialog-top"><h2 id="variant-heading">Kontakt simulieren</h2><button aria-label="Schließen" data-close>×</button></div>  <div class="care" id="demo" aria-label="Interaktive Simulation der Kundenbetreuung" role="region" tabindex="-1">
+    <div class="care-head">
+      <div class="who"><span class="care-avatar" id="avatar">MM</span><div><b id="careName">Max Mustermann</b><small id="careSub">Stromvertrag · Beispielkunde</small></div></div>
+      <span class="channel" id="channel">WhatsApp</span>
+    </div>
+    <div class="conversation" id="conversation" aria-live="polite" aria-atomic="true"></div>
+    <div class="care-controls" id="controls"></div>
+  </div>
+  <p class="care-note">Interaktive Demo mit Beispieldaten · Kein echter Versand</p>
+</dialog>
+<dialog id="imprint"><div class="dialog-top"><h2>Impressum</h2><button aria-label="Schließen" data-close>×</button></div><p>NextGiant AI<br><a class="footer-email" href="mailto:office@nextgiant.de">office@nextgiant.de</a></p><p>Private Vorschau. Die vollständigen Anbieterangaben und die Geschäftsanschrift fehlen noch.</p></dialog>
+<dialog id="privacy">
+  <div class="dialog-top"><h2>Datenschutz</h2><button aria-label="Schließen" data-close>×</button></div>
+  <p><strong>Private Vorschau.</strong> Diese Hinweise sind Platzhalter. Vor dem öffentlichen Start fehlt noch die vollständige Datenschutzerklärung für Hosting, Spam-Schutz und Kontaktverarbeitung.</p>
+  <p><strong>Direktversand.</strong> Wenn Sie „Anfrage senden“ wählen, übermittelt das Formular Ihren Namen, Ihr Unternehmen, Ihre E-Mail-Adresse, Ihr Interesse und Ihre Nachricht an unseren Server. Dieser prüft die Anfrage auf Spam und leitet sie zur Bearbeitung an office@nextgiant.de weiter.</p>
+  <p><strong>Versand über Ihr E-Mail-Programm.</strong> Mit „E-Mail vorbereiten“ erstellen Sie einen Entwurf im Browser. „E-Mail-Programm öffnen“ übergibt ihn an Ihr E-Mail-Programm. Sie können den Text auch kopieren. In beiden Fällen senden Sie die E-Mail selbst an office@nextgiant.de.</p>
+  <p>Die Website verwendet keine eigenen Analyse-Cookies.</p>
+</dialog>
+<script src="app.js"></script><script src="autochat.js"></script><script src="care.js"></script><script src="demos.js"></script>
+</body></html>

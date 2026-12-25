@@ -1,0 +1,28 @@
+services:
+  site:
+    environment:
+      BEHIND_TRAEFIK: "1"
+    labels:
+      de.nextgiant.live: "nextgiant-vps-v1"
+      traefik.enable: "true"
+      traefik.docker.network: "${TRAEFIK_NETWORK:?Bitte das vorhandene Docker-Netz angeben}"
+      traefik.http.services.nextgiant-web.loadbalancer.server.port: "8080"
+      traefik.http.routers.nextgiant-http.entrypoints: "${TRAEFIK_HTTP:?HTTP-EntryPoint fehlt}"
+      traefik.http.routers.nextgiant-http.rule: "Host(`nextgiant.de`) || Host(`www.nextgiant.de`)"
+      traefik.http.routers.nextgiant-http.service: nextgiant-web
+      traefik.http.routers.nextgiant-http.middlewares: nextgiant-https
+      traefik.http.middlewares.nextgiant-https.redirectscheme.scheme: https
+      traefik.http.middlewares.nextgiant-https.redirectscheme.permanent: "true"
+      traefik.http.routers.nextgiant.entrypoints: "${TRAEFIK_HTTPS:?HTTPS-EntryPoint fehlt}"
+      traefik.http.routers.nextgiant.rule: "Host(`nextgiant.de`) || Host(`www.nextgiant.de`)"
+      traefik.http.routers.nextgiant.service: nextgiant-web
+      traefik.http.routers.nextgiant.tls: "true"
+      traefik.http.routers.nextgiant.tls.certresolver: "${TRAEFIK_RESOLVER:?Name des vorhandenen Zertifikatsresolvers fehlt}"
+      traefik.http.routers.nextgiant.middlewares: nextgiant-apex
+      traefik.http.middlewares.nextgiant-apex.redirectregex.regex: '^https://www\.nextgiant\.de(?::443)?/(.*)'
+      traefik.http.middlewares.nextgiant-apex.redirectregex.replacement: 'https://nextgiant.de/$$1'
+      traefik.http.middlewares.nextgiant-apex.redirectregex.permanent: "true"
+networks:
+  default:
+    name: "${TRAEFIK_NETWORK:?Name des Docker-Netzes fehlt}"
+    external: true
